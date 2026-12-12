@@ -2,15 +2,18 @@
 """Voice tools for Mario Kart Wii character mods in Retro Rewind.
 
   build VOICES OUTDIR --name GRP_VO_RS-1 --sound-archive revo_kart.brsar
-        [--donor CODE] [--layout MR] [--set LINE=N,N,...] [--loudness DB]
-      Build a costume's full voice set from a pack's voice files. Retro Rewind reads a
-      costume's voices in the 78-line layout most characters share (Mario's), not the
-      base character's own: Rosalina's 48-line file is read as if it were Mario's.
+        [--donor CODE] [--layout MR] [--suffix NAME] [--set LINE=N,N,...] [--loudness DB]
+      Build a costume's full voice set from a pack's voice files, in the 78-line layout
+      most characters share (Mario's). Files are named with Retro Rewind's donor suffix
+      for that layout (GRP_VO_RS-1_PC.brwsd.mario), which tells Retro Rewind to read
+      them as Mario's whatever the base character, the way its own RS-3 costume does.
       Every line of the layout is filled from the pack by name. The pack's own lines,
       its bank (Rosalina keeps her boost shouts there), then the closest line it does
       have. Clips are re-encoded to mono 16 kHz, the game's voice format, and quiet
       packs are raised to --loudness.
         --donor  the character the pack was made for (default: read from file names)
+        --suffix Retro Rewind's donor suffix (default: the layout's, "mario" for MR;
+                 "" for none)
         --set    pick clips yourself, as clip numbers of the pack's PC .brwsd, for every
                  variant of a line: --set DSH=3,4,9,13,3,4 --set STRM=6,53,6
 
@@ -45,6 +48,9 @@ SUBSTITUTES = {
     "ITM_TRW": ["ITM_PUT", "ITM_SCES"], "ITM_SCES": ["ITM_PWUP", "DSH"],
     "ITM_PWUP": ["ITM_SCES", "DSH"], "STRM": ["ITM_PWUP", "DSH"],
 }
+# Retro Rewind's donor suffixes: GRP_VO_<CODE>-<v>_PC.brwsd.<suffix> is read with that
+# character's voice-line layout instead of the costume's own character.
+SUFFIX = {"MR": "mario"}
 VARIANT = re.compile(r"(.+?)(_?\d|_END)?$")
 
 
@@ -377,6 +383,10 @@ def build(a):
     gain = max(0.0, a.loudness - level)
 
     os.makedirs(a.outdir, exist_ok=True)
+    suffix = SUFFIX.get(a.layout, "") if a.suffix is None else a.suffix
+    if a.suffix is None and not suffix:
+        sys.exit(f"no Retro Rewind suffix known for layout {a.layout}: pass --suffix")
+    outfile = lambda stem, ext: os.path.join(a.outdir, f"{a.name}_{stem}.{ext}" + (f".{suffix}" if suffix else ""))
     cache, keep = {}, []
     with tempfile.TemporaryDirectory() as tmp:
         def clip(src):
@@ -407,7 +417,7 @@ def build(a):
                 if not pools[tag].has(name) and (fb is None or not fb.has(name)):
                     report.append(f"{tag} {name}")
             out = template[:u32(template, 8)] + build_rwar(rw)
-            open(os.path.join(a.outdir, f"{a.name}_{tag}.brwsd"), "wb").write(out)
+            open(outfile(tag, "brwsd"), "wb").write(out)
             # the star shout comes from the bank, by the layout's own program numbers
             progs = sa.bank_programs(a.layout, npc)
             if progs:
@@ -415,7 +425,7 @@ def build(a):
                 n = max(progs.values()) + 1
                 by_prog = {p: name for name, p in order}
                 rw = [clip(pools[tag].find(by_prog.get(p, order[0][0]), fb)) for p in range(n)]
-                open(os.path.join(a.outdir, f"{a.name}_{tag}.brbnk"), "wb").write(build_bank_header(n) + build_rwar(rw))
+                open(outfile(tag, "brbnk"), "wb").write(build_bank_header(n) + build_rwar(rw))
         # one-line files (finish lines, cannon) are the same event in every layout
         for key, path in files.items():
             stem, ext = os.path.splitext(key)
@@ -424,8 +434,9 @@ def build(a):
             b = open(path, "rb").read()
             head = b[:u32(b, 8)]
             rw = [clip((b, o)) for o in clip_offsets(b)]
-            open(os.path.join(a.outdir, f"{a.name}_{stem}{ext}"), "wb").write(head + build_rwar(rw))
-    print(f"{a.name}: {donor} pack in {a.layout} layout, gain {gain:+.1f} dB"
+            open(outfile(stem, ext[1:]), "wb").write(head + build_rwar(rw))
+    print(f"{a.name}: {donor} pack in {a.layout} layout"
+          + (f" (.{suffix})" if suffix else "") + f", gain {gain:+.1f} dB"
           + (f"; stand-ins for {len(report)} lines: {', '.join(report)}" if report else ""))
 
 
@@ -454,7 +465,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build"); b.add_argument("voices"); b.add_argument("outdir")
     b.add_argument("--name", required=True); b.add_argument("--sound-archive", required=True)
-    b.add_argument("--donor"); b.add_argument("--layout", default="MR")
+    b.add_argument("--donor"); b.add_argument("--layout", default="MR"); b.add_argument("--suffix")
     b.add_argument("--set", action="append"); b.add_argument("--loudness", type=float, default=-7.0)
     b.set_defaults(fn=build)
     x = sub.add_parser("clips"); x.add_argument("file"); x.add_argument("outdir"); x.set_defaults(fn=cmd_clips)

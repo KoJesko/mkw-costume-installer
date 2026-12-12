@@ -55,7 +55,8 @@ Crypton Future Media, Sonic Team and SEGA.
 
 - `bash` — Git Bash on Windows, or any Linux/macOS shell
 - [Wiimms SZS Tools](https://szs.wiimm.de/) for `wszst` and `wimgt`, on your `PATH`
-- A Retro Rewind install, 6.13.5 or newer (costume voices and icons)
+- A Retro Rewind install, 6.13.5 or newer (costume voices and icons). Checked against
+  6.14.0.
 - For voices: Python 3, `ffmpeg`, and `dspenc`. Build `dspenc` once with
   `tools/build-dspenc.sh` (it downloads and compiles
   [gc-dspadpcm-encode](https://github.com/jackoalan/gc-dspadpcm-encode), MIT).
@@ -76,7 +77,16 @@ The installer finds your Retro Rewind install on its own: it reads WiiCompiled's
 `Config.toml` for the tree that launcher actually loads (on Windows, and on Linux
 including Wheel Wizard's Flatpak), and looks in the usual Dolphin and SD-card
 locations. Override with `--rr-root`. Use `--dry-run` to see what it would do, and
-`--restore` to put the originals back.
+`--restore` to put the originals back. It prints each install's Retro Rewind version
+and warns if it is older than 6.13.5 or newer than the last version checked.
+
+### After a Retro Rewind update
+
+**Run the installer again after every Retro Rewind update.** Updates ship their own
+files for costume slots, and they replace yours: 6.14.0 replaces every Rosalina
+costume's select-screen and minimap icon, `rs-1` and `rs-2` included, so Miku and Teto
+show Retro Rewind's icons until you re-run it. Models and voices were not touched by
+that update, but a later one can touch them.
 
 Mods are expected in the layout the MKWii character-mod scene uses — `Race/`,
 `Driver/`, `Award/`, `Icons/`, `Voices/`, and `<code>-allkart.szs`. Both mods above
@@ -92,11 +102,14 @@ character keeps its stock icons.
 
 Voices install when the mod has a `Voices/` folder, or from `--voices`. The installer
 builds the costume's whole voice set into `Character/Sound/` as
-`GRP_VO_<CODE>-<variant>_<TYPE>.<ext>`, where Retro Rewind loads costume voices:
+`GRP_VO_<CODE>-<variant>_<TYPE>.<ext>.mario`, where Retro Rewind loads costume voices.
+Anything else there for that slot (Retro Rewind's own voices for the costume, an
+unsuffixed set from an older install, a `<code>-<variant>.silent`) is backed up and
+removed, so the slot has one voice set:
 
-- **In Mario's layout.** Retro Rewind reads a costume's voice file as Mario's 78-line
-  file (the layout most characters share), whatever the base character: a Rosalina
-  costume's line 31 is Mario's second wheelie line, not Rosalina's. Packs come in their
+- **In Mario's layout, and labelled as such.** The files are built as Mario's 78-line
+  file (the layout most characters share), whatever the base character, and the
+  `.mario` suffix tells Retro Rewind to read them that way. Packs come in their
   character's own layout (Rosalina's has 48 lines, Birdo's 54), so every line is
   filled by name from the game's sound archive: `VO_RS_DMG_L` goes to Mario's
   `DMG_L`. Lines the pack keeps in its voice bank, like Rosalina's boost shouts, are
@@ -161,6 +174,15 @@ played lines 31 and 33 (Mario's `WLE2` and `WLE_FAIL`) and the costume select 4 
 order, so a pack installed as it is plays the wrong line for most events. Retro
 Rewind's own Rosalina costumes ship Mario's voice file (`GRP_VO_RS-3_PC.brwsd.mario`).
 
+**The suffix names the layout. Without it, the layout depends on the version.** Retro
+Rewind looks for `GRP_VO_<CODE>-<v>_PC.brwsd.<suffix>`, where the suffix is a
+character name from its own table (`mario`, `wario`, `baby_peach`, `funky_kong`, ...,
+`rosalina`), and reads the costume's voice set with that character's lines. In 6.13.5,
+an unsuffixed Rosalina costume file was read in Mario's layout, which is how earlier
+versions of this installer worked. 6.14.0 ships its own unsuffixed Rosalina costume
+(`RS-7`) in Rosalina's 48-line layout, so leaving the suffix off is no longer safe.
+Naming the layout works either way.
+
 **The star shout is a sequence.** Mario's star shout plays programs 0-2 of his voice
 bank (`STRM`), and his boost shouts are ordinary lines. Rosalina is the odd one out:
 her boost shouts are bank programs 3-8, which is where her packs keep them.
@@ -188,6 +210,8 @@ same across discs.
 - **Tested:** models on `RMCP01` under WiiCompiled and `RMCE01` under Dolphin with
   Riivolution. Voices and costume icons: Miku (a Rosalina pack) and Teto (a Birdo pack)
   over Rosalina on Retro Rewind 6.13.5 under WiiCompiled on Linux, played in races.
+  For 6.14.0 the update was inspected and the installer run against it; not yet
+  played in-game.
   Only Rosalina costumes have been tried; other characters should work the same way.
 - **Expected to work, untested:** `RMCJ01`, `RMCK01`, and custom distributions whose
   ID starts with `RMC`.

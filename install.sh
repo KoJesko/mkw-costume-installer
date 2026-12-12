@@ -7,7 +7,9 @@ set -euo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRY=0; RESTORE=0; DO_VOICES=1; DO_MODELS=1
-declare -a SLOTS=() RR_ROOTS=() DVD_ROOTS=() VOICE_DIRS=() VOICE_PICKS=()
+declare -a SLOTS=() RR_ROOTS=() DVD_ROOTS=() VOICE_DIRS=() VOICE_PICKS=() VOICE_SLOTS=()
+RR_MIN=6.13.5      # first release that loads costume voices and icons from Character/
+RR_TESTED=6.14.0   # newest release this was checked against
 BRSAR=""; SOUND_ARCHIVE=""
 MKWVOICE="$SELF/tools/mkwvoice.py"
 
@@ -184,7 +186,18 @@ need_voice_tools() {
 [ ${#DVD_ROOTS[@]} -gt 0 ] || mapfile -t DVD_ROOTS < <(find_dvd_roots | awk '!seen[$0]++')
 [ ${#RR_ROOTS[@]} -gt 0 ] || die "no Retro Rewind install found - pass --rr-root"
 
-log "Retro Rewind installs:"; for r in "${RR_ROOTS[@]}"; do log "   $r"; done
+rr_version() { tr -d ' \r\n' < "$1/version.txt" 2>/dev/null || true; }
+version_lt() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]; }
+
+log "Retro Rewind installs:"
+for r in "${RR_ROOTS[@]}"; do
+  v=$(rr_version "$r"); log "   $r  [${v:-version?}]"
+  if [ -n "$v" ] && version_lt "$v" "$RR_MIN"; then
+    warn "Retro Rewind $v is older than $RR_MIN, which costume voices and icons need - update it first"
+  elif [ -n "$v" ] && version_lt "$RR_TESTED" "$v"; then
+    warn "Retro Rewind $v is newer than $RR_TESTED, the last version this was tested with"
+  fi
+done
 if [ ${#DVD_ROOTS[@]} -gt 0 ]; then
   log "extracted discs:"
   for d in "${DVD_ROOTS[@]}"; do log "   $d  [$(disc_id "$d" || echo 'id?')]"; done
@@ -294,9 +307,9 @@ for spec in "${SLOTS[@]}"; do
   done
 
   if [ "$DO_VOICES" = 1 ] && [ -d "$VOICEDIR" ]; then
-    # Retro Rewind reads a costume's voices in Mario's 78-line layout, whatever the
-    # base character, so the whole set is rebuilt in that layout from the pack's
-    # lines by name. See README: How it works.
+    # The whole set is rebuilt in Mario's 78-line layout from the pack's lines by
+    # name and written as *.mario, Retro Rewind's suffix for "read this with Mario's
+    # lines", whatever the base character. See README: How it works.
     [ -n "$SOUND_ARCHIVE" ] || die "voices need the game's revo_kart.brsar for its voice-line names: pass --sound-archive"
     out="$STAGE/Character/Sound"
     if [ "$DRY" = 1 ]; then
@@ -305,6 +318,7 @@ for spec in "${SLOTS[@]}"; do
       "$PY" "$MKWVOICE" build "$VOICEDIR" "$out" --name "GRP_VO_${UCODE}-${VAR}" \
           --sound-archive "$SOUND_ARCHIVE" ${PICKS[@]+"${PICKS[@]}"} | sed 's/^/   /'
     fi
+    VOICE_SLOTS+=("$UCODE-$VAR:$CODE-$VAR")
   fi
 done
 
@@ -335,6 +349,21 @@ for R in "${RR_ROOTS[@]}"; do
     done < "$B/manifest.txt"
   fi
 
+  # A slot gets exactly one voice set. Retro Rewind picks between an unsuffixed set,
+  # one per donor suffix (.mario, .wario, ...) and <code>-<v>.silent, so whatever
+  # else is there for a slot we voice - Retro Rewind's own set for that costume, or
+  # an older install of ours - is backed up and taken out.
+  for vs in "${VOICE_SLOTS[@]:-}"; do
+    [ -n "$vs" ] || continue
+    for o in "$R/Character/Sound/GRP_VO_${vs%%:*}_"* "$R/Character/Sound/${vs#*:}.silent"; do
+      [ -f "$o" ] || continue
+      n=$(basename "$o")
+      [ -f "$STAGE/Character/Sound/$n" ] && continue
+      [ -f "$B/Character/Sound/$n" ] || run cp "$o" "$B/Character/Sound/"
+      run rm -f "$o"
+    done
+  done
+
   : > "$STAGE/manifest.txt"
   for sub in "" /AllKart /Driver /Map /Portrait /Sound; do
     for f in "$STAGE/Character$sub"/*; do
@@ -352,6 +381,7 @@ for R in "${RR_ROOTS[@]}"; do
   done
   run cp "$STAGE/manifest.txt" "$B/manifest.txt"
   log "installed into $R  (Patches: $(ls "$R/Patches" 2>/dev/null | wc -l) files)"
+  log "   re-run this after every Retro Rewind update: updates replace costume icons"
 done
 
 # The base costume's voice can also come from a patched sound archive. Under
