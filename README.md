@@ -96,7 +96,8 @@ follow it.
 
 Each costume gets its own icons: `Character/Portrait/<code>-<v>-css.tpl` on the
 character-select screen and `Character/Map/<code>-<v>.tpl` on the minimap. The base
-character keeps its stock icons.
+character keeps its stock icons. Minimap icons are 32x32; a larger one (Miku's is 64x64)
+is scaled down with `ffmpeg`.
 
 ### Voices
 

@@ -168,6 +168,21 @@ find_icon() { # $1 mod dir, $2 "minimap"|"menu"
   printf '%s\n' "${f:-}"
 }
 
+# Minimap icons are 32x32 (Retro Rewind's own are); some mods ship a 64x64 one, which
+# would be drawn at twice the size. Scale such an icon down with ffmpeg.
+png_size() { od -An -tu1 -j16 -N8 "$1" | awk '{print $3*256+$4 "x" $7*256+$8}'; }
+fit_icon() { # $1 png, $2 size (32) -> path of a png that size
+  local src="$1" n="$2" out
+  [ "$(png_size "$src")" = "${n}x${n}" ] && { printf '%s\n' "$src"; return; }
+  if ! command -v ffmpeg >/dev/null 2>&1; then
+    warn "$(basename "$src") is $(png_size "$src"), not ${n}x${n}, and ffmpeg is missing to scale it"
+    printf '%s\n' "$src"; return
+  fi
+  out="$STAGE/icon-$RANDOM.png"
+  ffmpeg -loglevel error -y -i "$src" -vf "scale=$n:$n:flags=lanczos,format=rgba" "$out"
+  printf '%s\n' "$out"
+}
+
 need_tool() { command -v "$1" >/dev/null 2>&1 || die "$1 not found in PATH (Wiimms SZS Tools)"; }
 
 # Voices are re-encoded, which needs Python 3, ffmpeg and dspenc.
@@ -277,6 +292,7 @@ for spec in "${SLOTS[@]}"; do
     # on the costume's select screen and Character/Map/<code>-<v>.tpl on the
     # minimap, so the base character keeps its own icons.
     mini=$(find_icon "$MOD" minimap); menu=$(find_icon "$MOD" menu)
+    [ -n "$mini" ] && [ "$DRY" != 1 ] && mini=$(fit_icon "$mini" 32)
     [ -n "$mini" ] && run wimgt ENCODE "$mini" --dest "$STAGE/Character/Map/${CODE}-${VAR}.tpl" \
         --transform TPL.RGB5A3 --overwrite
     [ -n "$menu" ] && run wimgt ENCODE "$menu" --dest "$STAGE/Character/Portrait/${CODE}-${VAR}-css.tpl" \
