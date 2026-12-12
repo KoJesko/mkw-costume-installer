@@ -75,7 +75,8 @@ and the unpacked mod folder. Repeat it for each costume.
 
 The installer finds your Retro Rewind install on its own: it reads WiiCompiled's
 `Config.toml` for the tree that launcher actually loads (on Windows, and on Linux
-including Wheel Wizard's Flatpak), and looks in the usual Dolphin and SD-card
+including Wheel Wizard's Flatpak), then in Wheel Wizard's own data folder (`CT-MKWII`,
+where newer Wheel Wizard releases move Retro Rewind) and the usual Dolphin and SD-card
 locations. Override with `--rr-root`. Use `--dry-run` to see what it would do, and
 `--restore` to put the originals back. It prints each install's Retro Rewind version
 and warns if it is older than 6.13.5 or newer than the last version checked.

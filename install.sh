@@ -116,6 +116,14 @@ to_unix_path() {
 find_rr_roots() {
   local d
   wiicompiled_roots
+  # Wheel Wizard's own data folder (CT-MKWII), where it keeps Retro Rewind since it moved
+  # it out of Dolphin's Load/Riivolution (it leaves a .wheelwizard-moved note behind)
+  for d in \
+      "$(to_unix_path "${APPDATA:-$HOME/AppData/Roaming}")"/CT-MKWII/RetroRewind/RetroRewind6 \
+      "${XDG_CONFIG_HOME:-$HOME/.config}"/CT-MKWII/RetroRewind/RetroRewind6 \
+      "$HOME"/.var/app/io.github.TeamWheelWizard.WheelWizard/config/CT-MKWII/RetroRewind/RetroRewind6 ; do
+    [ -d "$d" ] && printf '%s\n' "$d"
+  done
   # Dolphin, and anything laid out like an SD card
   for d in \
       "$HOME"/Documents/Dolphin*/Load/Riivolution/*/RetroRewind6 \
